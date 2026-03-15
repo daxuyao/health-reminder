@@ -1,0 +1,2476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- iOS PWA 支持 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="健康提醒">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="theme-color" content="#667eea">
+    <!-- iOS 图标 -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏰</text></svg>">
+    <title>智能健康提醒系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 1000px;
+            padding: 40px;
+            max-height: 95vh;
+            overflow-y: auto;
+        }
+
+        /* iOS 安全区域适配 */
+        @supports (padding: max(0px)) {
+            .container {
+                padding-left: max(15px, env(safe-area-inset-left));
+                padding-right: max(15px, env(safe-area-inset-right));
+                padding-top: max(15px, env(safe-area-inset-top));
+                padding-bottom: max(15px, env(safe-area-inset-bottom));
+            }
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .clock {
+            text-align: center;
+            font-size: 3em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .date {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #e0e0e0;
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s ease;
+            border-radius: 5px;
+        }
+
+        .progress-text {
+            text-align: center;
+            color: #666;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .add-task-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 20px auto;
+            display: block;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            -webkit-appearance: none;
+            touch-action: manipulation;
+        }
+
+        .add-task-btn:active {
+            transform: scale(0.95);
+            box-shadow: 0 3px 10px rgba(102, 126, 234, 0.3);
+        }
+
+        .tasks-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 12px;
+            margin-bottom: 30px;
+        }
+
+        .task-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: 2px solid transparent;
+            position: relative;
+            overflow: hidden;
+            min-height: 140px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
+
+        .task-card:active {
+            transform: scale(0.98);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .task-complete-btn {
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            font-size: 0.8em;
+            line-height: 1;
+            opacity: 1;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-appearance: none;
+        }
+
+        .task-card.completed .task-complete-btn {
+            background: #ff9800;
+        }
+
+        .task-card.completed {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            border-color: #4CAF50;
+        }
+
+        .task-card.overdue {
+            animation: pulse 1.5s ease-in-out infinite;
+            border-color: #f44336;
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .task-icon {
+            font-size: 2em;
+            margin-bottom: 8px;
+        }
+
+        .task-name {
+            font-size: 0.95em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 6px;
+            word-wrap: break-word;
+            line-height: 1.2;
+            max-width: 100%;
+        }
+
+        .task-time {
+            color: #666;
+            font-size: 0.8em;
+            margin-bottom: 4px;
+            line-height: 1.3;
+        }
+
+        .task-period {
+            color: #888;
+            font-size: 0.7em;
+            margin-bottom: 8px;
+            font-style: italic;
+            line-height: 1.2;
+            max-height: 2.4em;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+
+        .task-status {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 0.75em;
+            transition: all 0.3s ease;
+        }
+
+        .task-status.pending {
+            background: #ff9800;
+            color: white;
+        }
+
+        .task-status.completed {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .task-overdue-count {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background: #f44336;
+            color: white;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 0.75em;
+        }
+
+        .delete-task-btn {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            font-size: 0.9em;
+            line-height: 1;
+            opacity: 1;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-appearance: none;
+        }
+
+        .control-panel {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .control-btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 20px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            -webkit-appearance: none;
+            touch-action: manipulation;
+        }
+
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+
+        .toggle-btn {
+            background: #667eea;
+            color: white;
+        }
+
+        .toggle-btn.paused {
+            background: #f44336;
+        }
+
+        .sound-btn {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .sound-btn.muted {
+            background: #999;
+        }
+
+        .clear-btn {
+            background: #ff9800;
+            color: white;
+        }
+
+        .sort-btn {
+            background: #9c27b0;
+            color: white;
+        }
+
+        .backup-btn {
+            background: #2196F3;
+            color: white;
+        }
+
+        .import-btn {
+            background: #00bcd4;
+            color: white;
+        }
+
+        .export-excel-btn {
+            background: #4caf50;
+            color: white;
+        }
+
+        .wake-lock-btn {
+            background: #ff5722;
+            color: white;
+        }
+
+        .wake-lock-btn.active {
+            background: #4CAF50;
+            box-shadow: 0 0 10px rgba(76, 175, 80, 0.5);
+        }
+
+        .test-voice-btn {
+            background: #e91e63;
+            color: white;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s ease;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 3% auto;
+            padding: 30px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideDown 0.3s ease;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        @keyframes slideDown {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #eee;
+        }
+
+        .modal-header h2 {
+            color: #333;
+            font-size: 1.5em;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 2em;
+            cursor: pointer;
+            color: #666;
+            transition: color 0.3s ease;
+            padding: 0 10px;
+            -webkit-appearance: none;
+        }
+
+        .close-btn:active {
+            color: #f44336;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .form-group input[type="text"],
+        .form-group input[type="time"],
+        .form-group input[type="date"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            outline: none;
+            transition: border-color 0.3s;
+            -webkit-appearance: none;
+        }
+
+        .form-group input[type="text"]:focus,
+        .form-group input[type="time"]:focus,
+        .form-group input[type="date"]:focus {
+            border-color: #667eea;
+        }
+
+        .icon-selector {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .icon-option {
+            font-size: 2em;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            text-align: center;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .icon-option:active {
+            background: #f0f0f0;
+            transform: scale(1.2);
+        }
+
+        .icon-option.selected {
+            background: #667eea;
+            color: white;
+        }
+
+        .period-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .period-tab {
+            padding: 10px 20px;
+            border: 2px solid #ddd;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            flex: 1;
+            text-align: center;
+            min-width: 100px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .period-tab:active {
+            border-color: #667eea;
+            background: #f0f0f0;
+        }
+
+        .period-tab.selected {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+
+        .period-content {
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+
+        .period-content.active {
+            display: block;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .checkbox-item:active {
+            border-color: #667eea;
+            background: #f0f0f0;
+        }
+
+        .checkbox-item.selected {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            -webkit-appearance: checkbox;
+        }
+
+        .date-pickers {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .date-picker-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+        }
+
+        .date-picker-item input[type="date"] {
+            flex: 1;
+        }
+
+        .add-date-btn {
+            width: 100%;
+            padding: 10px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: all 0.3s ease;
+            -webkit-appearance: none;
+            touch-action: manipulation;
+        }
+
+        .add-date-btn:active {
+            background: #45a049;
+            transform: scale(0.98);
+        }
+
+        .date-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .date-tag {
+            background: #667eea;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .date-tag button {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.2em;
+            cursor: pointer;
+            line-height: 1;
+            -webkit-appearance: none;
+        }
+
+        .time-pickers {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .time-picker-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+        }
+
+        .time-picker-item input[type="time"] {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+        }
+
+        .add-time-btn {
+            width: 100%;
+            padding: 10px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: all 0.3s ease;
+            -webkit-appearance: none;
+            touch-action: manipulation;
+        }
+
+        .add-time-btn:active {
+            background: #45a049;
+            transform: scale(0.98);
+        }
+
+        .time-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .time-tag {
+            background: #667eea;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9em;
+        }
+
+        .time-tag button {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.1em;
+            cursor: pointer;
+            line-height: 1;
+            -webkit-appearance: none;
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+            -webkit-appearance: none;
+            touch-action: manipulation;
+        }
+
+        .submit-btn:active {
+            transform: scale(0.98);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #4CAF50;
+            color: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            z-index: 1001;
+            animation: slideIn 0.3s ease;
+            max-width: 400px;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .no-tasks {
+            text-align: center;
+            padding: 50px 20px;
+            color: #999;
+        }
+
+        .no-tasks .icon {
+            font-size: 5em;
+            margin-bottom: 20px;
+        }
+
+        /* iPhone 11 特定适配 */
+        @media only screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) {
+            .container {
+                padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+                min-height: 100vh;
+                border-radius: 0;
+            }
+            
+            .clock {
+                font-size: 2.5em;
+            }
+            
+            .tasks-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        /* iOS 触摸优化 */
+        @media (hover: none) and (pointer: coarse) {
+            .task-card:hover {
+                transform: none;
+            }
+            
+            .task-card:active {
+                transform: scale(0.98);
+            }
+            
+            .control-btn:hover {
+                transform: none;
+            }
+            
+            .control-btn:active {
+                transform: scale(0.95);
+            }
+            
+            /* iOS 上始终显示操作按钮 */
+            .task-complete-btn,
+            .delete-task-btn {
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+                max-height: 98vh;
+            }
+
+            .tasks-grid {
+                grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+                gap: 8px;
+            }
+
+            .task-card {
+                min-height: 120px;
+                padding: 10px;
+            }
+
+            .task-icon {
+                font-size: 1.8em;
+            }
+
+            .task-name {
+                font-size: 0.85em;
+            }
+
+            .task-time {
+                font-size: 0.7em;
+            }
+
+            .task-period {
+                font-size: 0.65em;
+            }
+
+            .task-status {
+                font-size: 0.7em;
+                padding: 3px 8px;
+            }
+
+            .icon-selector {
+                grid-template-columns: repeat(4, 1fr);
+            }
+
+            .period-tabs {
+                flex-direction: column;
+            }
+
+            .modal-content {
+                margin: 5% auto;
+                padding: 15px;
+            }
+
+            .time-pickers {
+                grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            }
+
+            .control-panel {
+                gap: 8px;
+            }
+
+            .control-btn {
+                padding: 8px 14px;
+                font-size: 0.85em;
+            }
+        }
+
+        /* A4纸打印样式优化 */
+        @media print {
+            .container {
+                box-shadow: none;
+                max-width: 210mm;
+                max-height: 297mm;
+                padding: 10mm;
+            }
+
+            .add-task-btn,
+            .control-panel,
+            .delete-task-btn {
+                display: none !important;
+            }
+
+            .tasks-grid {
+                grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+                gap: 8px;
+            }
+
+            .task-card {
+                min-height: 100px;
+                padding: 8px;
+                border: 1px solid #ccc;
+                break-inside: avoid;
+            }
+
+            body {
+                background: white;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏠 智能健康提醒系统</h1>
+        <p class="subtitle">灵活设置,持续提醒 - 保持健康生活</p>
+
+        <div class="clock" id="clock">00:00:00</div>
+        <div class="date" id="date">加载中...</div>
+
+        <div class="progress-text">
+            今日完成进度: <span id="progressText">0/0</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+
+        <button class="add-task-btn" onclick="openModal()">
+            ➕ 新建提醒项目
+        </button>
+
+        <div id="tasksContainer" class="tasks-grid">
+            <div class="no-tasks">
+                <div class="icon">📋</div>
+                <p>暂无提醒项目</p>
+                <p>点击上方按钮添加您的第一个提醒</p>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <button class="control-btn toggle-btn" id="toggleButton" onclick="toggleReminders()">
+                ✅ 停止提醒
+            </button>
+            <button class="control-btn sound-btn" id="soundButton" onclick="toggleSound()">
+                🔊 声音开启
+            </button>
+            <button class="control-btn sort-btn" id="sortButton" onclick="toggleSort()">
+                ⏰ 按时间排序
+            </button>
+            <button class="control-btn wake-lock-btn" id="wakeLockButton" onclick="toggleWakeLock()">
+                📱 屏幕常亮
+            </button>
+            <button class="control-btn test-voice-btn" id="testVoiceButton" onclick="testVoice()">
+                🎤 测试语音
+            </button>
+            <button class="control-btn backup-btn" onclick="backupData()">
+                💾 备份数据
+            </button>
+            <button class="control-btn export-excel-btn" onclick="exportToExcel()">
+                📊 导出表格
+            </button>
+            <button class="control-btn import-btn" onclick="document.getElementById('importFile').click()">
+                📥 导入数据
+            </button>
+            <button class="control-btn clear-btn" onclick="clearAllTasks()">
+                🗑️ 清空所有
+            </button>
+            <input type="file" id="importFile" accept=".json" style="display: none;" onchange="importData(event)">
+        </div>
+    </div>
+
+    <!-- 添加任务模态框 -->
+    <div id="taskModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">新建提醒项目</h2>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+
+            <div class="form-group">
+                <label>提醒名称</label>
+                <input type="text" id="taskName" placeholder="例如:吃药、喝水、运动..." maxlength="20">
+            </div>
+
+            <div class="form-group">
+                <label>提醒时间</label>
+                <div id="timePickers">
+                    <div class="time-picker-item">
+                        <input type="time" class="taskTime" value="09:00">
+                    </div>
+                </div>
+                <button class="add-time-btn" onclick="addTimePicker()">➕ 添加时间点</button>
+                <div style="margin-top: 10px;">
+                    <label style="color: #555; font-weight: bold;">已选时间:</label>
+                    <div class="time-list" id="timeList"></div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>选择图标</label>
+                <div class="icon-selector" id="iconSelector">
+                    <div class="icon-option selected" data-icon="💊">💊</div>
+                    <div class="icon-option" data-icon="🍳">🍳</div>
+                    <div class="icon-option" data-icon="🦶">🦶</div>
+                    <div class="icon-option" data-icon="🛁">🛁</div>
+                    <div class="icon-option" data-icon="💧">💧</div>
+                    <div class="icon-option" data-icon="🏃">🏃</div>
+                    <div class="icon-option" data-icon="📚">📚</div>
+                    <div class="icon-option" data-icon="💤">💤</div>
+                    <div class="icon-option" data-icon="🥗">🥗</div>
+                    <div class="icon-option" data-icon="🧘">🧘</div>
+                    <div class="icon-option" data-icon="🎯">🎯</div>
+                    <div class="icon-option" data-icon="⏰">⏰</div>
+                    <div class="icon-option" data-icon="❤️">❤️</div>
+                    <div class="icon-option" data-icon="📱">📱</div>
+                    <div class="icon-option" data-icon="💼">💼</div>
+                    <div class="icon-option" data-icon="🎨">🎨</div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>提醒周期</label>
+                <div class="period-tabs">
+                    <div class="period-tab selected" data-period="daily">每日提醒</div>
+                    <div class="period-tab" data-period="weekly">每周提醒</div>
+                    <div class="period-tab" data-period="monthly">每月提醒</div>
+                    <div class="period-tab" data-period="yearly">每年提醒</div>
+                    <div class="period-tab" data-period="custom">自定义日期</div>
+                </div>
+
+                <!-- 每日提醒 -->
+                <div class="period-content active" id="dailyContent">
+                    <p style="color: #666; padding: 10px;">📅 每天都会在设定时间提醒您</p>
+                </div>
+
+                <!-- 每周提醒 -->
+                <div class="period-content" id="weeklyContent">
+                    <label style="color: #555; font-weight: bold;">选择星期 (可多选):</label>
+                    <div class="checkbox-group" id="weekdayCheckboxes">
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="0"> 周日
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="1"> 周一
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="2"> 周二
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="3"> 周三
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="4"> 周四
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="5"> 周五
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="6"> 周六
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 每月提醒 -->
+                <div class="period-content" id="monthlyContent">
+                    <label style="color: #555; font-weight: bold;">选择日期 (可多选):</label>
+                    <div class="checkbox-group" id="monthdayCheckboxes">
+                    </div>
+                </div>
+
+                <!-- 每年提醒 -->
+                <div class="period-content" id="yearlyContent">
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 10px;">
+                        <div>
+                            <label style="color: #555; font-weight: bold;">选择月份:</label>
+                            <select id="yearlyMonth" style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 8px;">
+                                <option value="1">1月</option>
+                                <option value="2">2月</option>
+                                <option value="3">3月</option>
+                                <option value="4">4月</option>
+                                <option value="5">5月</option>
+                                <option value="6">6月</option>
+                                <option value="7">7月</option>
+                                <option value="8">8月</option>
+                                <option value="9">9月</option>
+                                <option value="10">10月</option>
+                                <option value="11">11月</option>
+                                <option value="12">12月</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="color: #555; font-weight: bold;">选择日期:</label>
+                            <select id="yearlyDay" style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 8px;">
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 自定义日期 -->
+                <div class="period-content" id="customContent">
+                    <label style="color: #555; font-weight: bold;">添加特定日期:</label>
+                    <div class="date-pickers" id="datePickers">
+                        <div class="date-picker-item">
+                            <input type="date" class="customDate">
+                        </div>
+                    </div>
+                    <button class="add-date-btn" onclick="addCustomDate()">➕ 添加日期</button>
+                    <div style="margin-top: 10px;">
+                        <label style="color: #555; font-weight: bold;">已选日期:</label>
+                        <div class="date-list" id="customDateList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="submit-btn" onclick="saveTask()">
+                💾 保存提醒
+            </button>
+        </div>
+    </div>
+
+    <!-- 隐藏的视频元素用于屏幕常亮 -->
+    <video id="wakeLockVideo" loop playsinline muted style="position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; z-index: -1;"></video>
+
+    <script>
+        // 任务数据
+        let tasks = [];
+        let remindersEnabled = true;
+        let soundEnabled = true;
+        let checkInterval;
+        let selectedIcon = '💊';
+        let selectedPeriod = 'daily';
+        let editingTaskId = null;
+        let selectedWeekdays = [];
+        let selectedMonthdays = [];
+        let selectedCustomDates = [];
+        let selectedTimes = [];
+        let sortByTime = true; // 默认按时间排序
+
+        // 屏幕常亮功能
+        let wakeLock = null;
+        let wakeLockEnabled = false;
+        let wakeLockVideo = null;
+
+        // 默认任务
+        const defaultTasks = [
+            { id: 1, name: '吃药', time: '08:00', times: ['08:00'], icon: '💊', period: 'daily', completed: false, overdueCount: 0 },
+            { id: 2, name: '吃饭', time: '12:00', times: ['12:00'], icon: '🍳', period: 'daily', completed: false, overdueCount: 0 },
+            { id: 3, name: '洗脚', time: '21:00', times: ['21:00'], icon: '🦶', period: 'daily', completed: false, overdueCount: 0 },
+            { id: 4, name: '洗澡', time: '22:00', times: ['22:00'], icon: '🛁', period: 'daily', completed: false, overdueCount: 0 }
+        ];
+
+        // 初始化
+        function init() {
+            loadSettings();
+            updateClock();
+            setInterval(updateClock, 1000);
+            startReminderCheck();
+            renderTasks();
+            updateProgress();
+            setupEventListeners();
+            generateMonthdayOptions();
+            
+            // 检测是否为iOS设备
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+            if (isIOS) {
+                console.log('检测到iOS设备');
+                // iOS设备自动尝试开启屏幕常亮
+                setTimeout(() => {
+                    if (wakeLockEnabled) {
+                        requestWakeLock();
+                    }
+                }, 1000);
+            }
+        }
+
+        // 请求屏幕常亮
+        async function requestWakeLock() {
+            try {
+                // 方法1: 使用 Wake Lock API (iOS 16.4+)
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    console.log('屏幕常亮已开启 (Wake Lock API)');
+                    
+                    wakeLock.addEventListener('release', () => {
+                        console.log('屏幕常亮已释放');
+                        wakeLock = null;
+                    });
+                    updateWakeLockButton();
+                    return true;
+                }
+            } catch (err) {
+                console.log('Wake Lock API 不可用:', err);
+            }
+            
+            // 方法2: 使用视频播放技巧 (兼容旧版iOS Safari)
+            try {
+                wakeLockVideo = document.getElementById('wakeLockVideo');
+                if (!wakeLockVideo) {
+                    wakeLockVideo = document.createElement('video');
+                    wakeLockVideo.id = 'wakeLockVideo';
+                    wakeLockVideo.setAttribute('loop', '');
+                    wakeLockVideo.setAttribute('playsinline', '');
+                    wakeLockVideo.setAttribute('muted', '');
+                    wakeLockVideo.style.position = 'fixed';
+                    wakeLockVideo.style.top = '0';
+                    wakeLockVideo.style.left = '0';
+                    wakeLockVideo.style.width = '1px';
+                    wakeLockVideo.style.height = '1px';
+                    wakeLockVideo.style.opacity = '0.01';
+                    wakeLockVideo.style.pointerEvents = 'none';
+                    wakeLockVideo.style.zIndex = '-1';
+                    document.body.appendChild(wakeLockVideo);
+                }
+                
+                // 使用一个非常小的透明视频
+                const canvas = document.createElement('canvas');
+                canvas.width = 10;
+                canvas.height = 10;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = 'rgba(0,0,0,0.01)';
+                ctx.fillRect(0, 0, 10, 10);
+                
+                // 将canvas转换为blob URL
+                const stream = canvas.captureStream();
+                wakeLockVideo.srcObject = stream;
+                
+                await wakeLockVideo.play();
+                console.log('屏幕常亮已开启 (视频技巧)');
+                updateWakeLockButton();
+                return true;
+            } catch (e) {
+                console.log('视频技巧失败:', e);
+            }
+            
+            return false;
+        }
+
+        // 释放屏幕常亮
+        async function releaseWakeLock() {
+            if (wakeLock) {
+                try {
+                    await wakeLock.release();
+                    wakeLock = null;
+                    console.log('屏幕常亮已关闭 (Wake Lock API)');
+                } catch (err) {
+                    console.log('释放 Wake Lock 失败:', err);
+                }
+            }
+            
+            if (wakeLockVideo) {
+                try {
+                    wakeLockVideo.pause();
+                    wakeLockVideo.srcObject = null;
+                    console.log('屏幕常亮已关闭 (视频技巧)');
+                } catch (e) {
+                    console.log('停止视频失败:', e);
+                }
+            }
+            
+            updateWakeLockButton();
+        }
+
+        // 测试语音功能
+        function testVoice() {
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+            
+            // 先播放提示音
+            playAlarm();
+            
+            // 延迟后播放语音（使用directText直接播报，不添加"该"字）
+            // 播放2次，每次调用播放1次
+            setTimeout(() => {
+                speakReminder('', '你好呀 达子', 1);
+            }, 500);
+            
+            // 第二次播放，间隔2秒
+            setTimeout(() => {
+                speakReminder('', '你好呀 达子', 1);
+            }, 2500);
+            
+            showNotification(isIOS ? '🎤 iPhone语音测试（播放2次），请确保音量已打开' : '🎤 语音测试（播放2次），请确保音量已打开', 'info');
+            
+            // iOS需要用户交互后才能播放，所以显示提示
+            if (isIOS) {
+                // 创建一个临时的用户交互来解锁音频
+                const unlockAudio = () => {
+                    // 创建一个空的音频上下文来解锁
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        const ctx = new AudioContext();
+                        const oscillator = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        gain.gain.value = 0.001;
+                        oscillator.connect(gain);
+                        gain.connect(ctx.destination);
+                        oscillator.start();
+                        oscillator.stop(ctx.currentTime + 0.001);
+                    }
+                    document.removeEventListener('click', unlockAudio);
+                };
+                document.addEventListener('click', unlockAudio);
+            }
+        }
+
+        // 切换屏幕常亮
+        async function toggleWakeLock() {
+            wakeLockEnabled = !wakeLockEnabled;
+            if (wakeLockEnabled) {
+                const success = await requestWakeLock();
+                if (success) {
+                    showNotification('📱 屏幕常亮已开启', 'success');
+                } else {
+                    showNotification('⚠️ 屏幕常亮可能不支持此设备', 'warning');
+                }
+            } else {
+                await releaseWakeLock();
+                showNotification('📱 屏幕常亮已关闭', 'info');
+            }
+            saveSettings();
+        }
+
+        // 更新屏幕常亮按钮状态
+        function updateWakeLockButton() {
+            const btn = document.getElementById('wakeLockButton');
+            if (wakeLockEnabled && (wakeLock || (wakeLockVideo && !wakeLockVideo.paused))) {
+                btn.textContent = '📱 常亮开启';
+                btn.classList.add('active');
+            } else {
+                btn.textContent = '📱 屏幕常亮';
+                btn.classList.remove('active');
+            }
+        }
+
+        // 生成月日选项
+        function generateMonthdayOptions() {
+            const container = document.getElementById('monthdayCheckboxes');
+            container.innerHTML = '';
+            for (let i = 1; i <= 31; i++) {
+                const label = document.createElement('label');
+                label.className = 'checkbox-item';
+                label.innerHTML = `<input type="checkbox" value="${i}"> ${i}日`;
+                container.appendChild(label);
+            }
+        }
+
+        // 更新年份日期选项
+        function updateYearlyDayOptions() {
+            const month = parseInt(document.getElementById('yearlyMonth').value);
+            const daySelect = document.getElementById('yearlyDay');
+            const daysInMonth = new Date(2024, month, 0).getDate();
+
+            daySelect.innerHTML = '';
+            for (let i = 1; i <= daysInMonth; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i + '日';
+                daySelect.appendChild(option);
+            }
+        }
+
+        // 添加时间选择器
+        function addTimePicker() {
+            const pickerContainer = document.getElementById('timePickers');
+            const newPicker = document.createElement('div');
+            newPicker.className = 'time-picker-item';
+            newPicker.innerHTML = '<input type="time" class="taskTime" value="09:00">';
+            pickerContainer.appendChild(newPicker);
+        }
+
+        // 渲染时间列表
+        function renderTimes() {
+            const container = document.getElementById('timeList');
+            container.innerHTML = selectedTimes.map(time => `
+                <div class="time-tag">
+                    ${time}
+                    <button onclick="removeTime('${time}')">&times;</button>
+                </div>
+            `).join('');
+        }
+
+        // 删除时间
+        function removeTime(time) {
+            selectedTimes = selectedTimes.filter(t => t !== time);
+            renderTimes();
+        }
+
+        // 加载设置
+        function loadSettings() {
+            const savedTasks = localStorage.getItem('healthReminderTasks');
+            if (savedTasks) {
+                try {
+                    tasks = JSON.parse(savedTasks);
+                } catch (e) {
+                    console.error('加载任务失败:', e);
+                    tasks = JSON.parse(JSON.stringify(defaultTasks));
+                }
+            } else {
+                tasks = JSON.parse(JSON.stringify(defaultTasks));
+            }
+
+            const savedSettings = localStorage.getItem('healthReminderSettings');
+            if (savedSettings) {
+                try {
+                    const settings = JSON.parse(savedSettings);
+                    remindersEnabled = settings.remindersEnabled !== false;
+                    soundEnabled = settings.soundEnabled !== false;
+                    sortByTime = settings.sortByTime !== false;
+                    wakeLockEnabled = settings.wakeLockEnabled === true;
+                } catch (e) {
+                    console.error('加载设置失败:', e);
+                }
+            }
+
+            // 更新控制按钮状态
+            updateControlButtons();
+        }
+
+        // 保存设置
+        function saveSettings() {
+            try {
+                localStorage.setItem('healthReminderTasks', JSON.stringify(tasks));
+                localStorage.setItem('healthReminderSettings', JSON.stringify({
+                    remindersEnabled,
+                    soundEnabled,
+                    sortByTime,
+                    wakeLockEnabled
+                }));
+            } catch (e) {
+                console.error('保存设置失败:', e);
+                showNotification('❌ 保存失败,请检查浏览器存储权限', 'warning');
+            }
+        }
+
+        // 更新时钟
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('clock').textContent = `${hours}:${minutes}:${seconds}`;
+
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('date').textContent = now.toLocaleDateString('zh-CN', options);
+        }
+
+        // 渲染任务列表
+        function renderTasks() {
+            const container = document.getElementById('tasksContainer');
+
+            if (tasks.length === 0) {
+                container.innerHTML = `
+                    <div class="no-tasks">
+                        <div class="icon">📋</div>
+                        <p>暂无提醒项目</p>
+                        <p>点击上方按钮添加您的第一个提醒</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // 根据排序方式排序任务
+            let sortedTasks = [...tasks];
+
+            if (sortByTime) {
+                // 按提醒时间排序
+                sortedTasks.sort((a, b) => {
+                    const timeA = (a.times && a.times.length > 0 ? a.times[0] : a.time) || '23:59';
+                    const timeB = (b.times && b.times.length > 0 ? b.times[0] : b.time) || '23:59';
+                    return timeA.localeCompare(timeB);
+                });
+            } else {
+                // 按创建时间排序(默认顺序)
+                sortedTasks.sort((a, b) => a.id - b.id);
+            }
+
+            container.innerHTML = sortedTasks.map(task => {
+                const times = task.times && task.times.length > 0 ? task.times : (task.time ? [task.time] : []);
+                const timeText = times.length > 1 ? `${times[0]} 等${times.length}个` : times[0] || '--:--';
+
+                return `
+                    <div class="task-card ${task.completed ? 'completed' : ''} ${task.overdueCount > 0 ? 'overdue' : ''}"
+                         id="task-${task.id}" onclick="openModal(${task.id})">
+                        <button class="delete-task-btn" onclick="event.stopPropagation(); deleteTask(${task.id})">&times;</button>
+                        <button class="task-complete-btn" onclick="event.stopPropagation(); completeTask(${task.id})" title="${task.completed ? '标记为未完成' : '标记为完成'}">
+                            ${task.completed ? '↩' : '✓'}
+                        </button>
+                        <div class="task-overdue-count" id="overdue-${task.id}" style="display: ${task.overdueCount > 0 ? 'flex' : 'none'}">${task.overdueCount}</div>
+                        <div class="task-icon">${task.icon}</div>
+                        <div class="task-name">${task.name}</div>
+                        <div class="task-time">${timeText}</div>
+                        <div class="task-period">${getPeriodText(task)}</div>
+                        <div class="task-status ${task.completed ? 'completed' : 'pending'}">${task.completed ? '已完成' : '待完成'}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 获取周期文本
+        function getPeriodText(task) {
+            switch(task.period) {
+                case 'daily':
+                    return '每日提醒';
+                case 'weekly':
+                    return '每周' + (task.weekdays && task.weekdays.length ? `: ${task.weekdays.map(w => ['日','一','二','三','四','五','六'][w])}提醒` : '提醒');
+                case 'monthly':
+                    return '每月' + (task.monthdays && task.monthdays.length ? `: ${task.monthdays.join(',')}日提醒` : '提醒');
+                case 'yearly':
+                    return `每年${task.yearlyMonth || 1}月${task.yearlyDay || 1}日`;
+                case 'custom':
+                    return `自定义: ${task.customDates && task.customDates.length ? task.customDates.join(', ') : '无日期'}`;
+                default:
+                    return '每日提醒';
+            }
+        }
+
+        // 完成任务
+        function completeTask(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) {
+                task.completed = !task.completed;
+                
+                if (task.completed) {
+                    task.overdueCount = 0;
+                    showNotification(`✅ ${task.name}已完成!`, 'success');
+                } else {
+                    showNotification(`❌ ${task.name}标记为未完成`, 'warning');
+                }
+
+                renderTasks();
+                updateProgress();
+                saveSettings();
+            }
+        }
+
+        // 删除任务
+        function deleteTask(taskId) {
+            if (confirm('确定要删除这个提醒吗?')) {
+                tasks = tasks.filter(t => t.id !== taskId);
+                renderTasks();
+                updateProgress();
+                saveSettings();
+                showNotification('🗑️ 提醒已删除', 'info');
+            }
+        }
+
+        // 清空所有任务
+        function clearAllTasks() {
+            if (confirm('确定要清空所有提醒吗?此操作不可撤销!')) {
+                tasks = [];
+                renderTasks();
+                updateProgress();
+                saveSettings();
+                showNotification('🗑️ 所有提醒已清空', 'info');
+            }
+        }
+
+        // 更新进度
+        function updateProgress() {
+            const todayTasks = getTodayTasks();
+            const completed = todayTasks.filter(t => t.completed).length;
+            const total = todayTasks.length;
+            const percentage = total > 0 ? (completed / total) * 100 : 0;
+
+            document.getElementById('progressText').textContent = `${completed}/${total}`;
+            document.getElementById('progressFill').style.width = `${percentage}%`;
+        }
+
+        // 获取今天的任务
+        function getTodayTasks() {
+            const now = new Date();
+            const dayOfWeek = now.getDay();
+            const dayOfMonth = now.getDate();
+            const month = now.getMonth() + 1;
+            const year = now.getFullYear();
+            const todayStr = `${year}-${String(month).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
+
+            return tasks.filter(task => {
+                switch(task.period) {
+                    case 'daily':
+                        return true;
+                    case 'weekly':
+                        return task.weekdays && task.weekdays.includes(dayOfWeek);
+                    case 'monthly':
+                        return task.monthdays && task.monthdays.includes(dayOfMonth);
+                    case 'yearly':
+                        return task.yearlyMonth === month && task.yearlyDay === dayOfMonth;
+                    case 'custom':
+                        return task.customDates && task.customDates.includes(todayStr);
+                    default:
+                        return false;
+                }
+            });
+        }
+
+        // 打开模态框
+        function openModal(taskId = null) {
+            editingTaskId = taskId;
+            const modal = document.getElementById('taskModal');
+            const title = document.getElementById('modalTitle');
+
+            // 重置选择
+            selectedIcon = '💊';
+            selectedPeriod = 'daily';
+            selectedWeekdays = [];
+            selectedMonthdays = [];
+            selectedCustomDates = [];
+            selectedTimes = [];
+
+            // 重置复选框和时间选择器
+            document.querySelectorAll('#weekdayCheckboxes input[type="checkbox"]').forEach(cb => cb.checked = false);
+            document.querySelectorAll('#monthdayCheckboxes input[type="checkbox"]').forEach(cb => cb.checked = false);
+            document.getElementById('customDateList').innerHTML = '';
+            document.getElementById('datePickers').innerHTML = '<div class="date-picker-item"><input type="date" class="customDate"></div>';
+            document.getElementById('timeList').innerHTML = '';
+            document.getElementById('timePickers').innerHTML = '<div class="time-picker-item"><input type="time" class="taskTime" value="09:00"></div>';
+
+            if (taskId) {
+                const task = tasks.find(t => t.id === taskId);
+                if (task) {
+                    title.textContent = '编辑提醒项目';
+                    document.getElementById('taskName').value = task.name;
+
+                    // 处理时间 - 支持新旧格式
+                    if (task.times && task.times.length > 0) {
+                        selectedTimes = [...task.times];
+
+                        // 生成时间选择器
+                        const pickerContainer = document.getElementById('timePickers');
+                        pickerContainer.innerHTML = '';
+                        task.times.forEach(time => {
+                            const picker = document.createElement('div');
+                            picker.className = 'time-picker-item';
+                            picker.innerHTML = `<input type="time" class="taskTime" value="${time}">`;
+                            pickerContainer.appendChild(picker);
+                        });
+
+                        renderTimes();
+                    } else if (task.time) {
+                        selectedTimes = [task.time];
+
+                        // 生成单个时间选择器
+                        const pickerContainer = document.getElementById('timePickers');
+                        pickerContainer.innerHTML = `<div class="time-picker-item"><input type="time" class="taskTime" value="${task.time}"></div>`;
+
+                        renderTimes();
+                    } else {
+                        // 如果没有时间,使用默认
+                        selectedTimes = ['09:00'];
+                        const pickerContainer = document.getElementById('timePickers');
+                        pickerContainer.innerHTML = `<div class="time-picker-item"><input type="time" class="taskTime" value="09:00"></div>`;
+                        renderTimes();
+                    }
+
+                    selectedIcon = task.icon;
+                    selectedPeriod = task.period;
+
+                    if (task.weekdays) {
+                        selectedWeekdays = [...task.weekdays];
+                        task.weekdays.forEach(w => {
+                            const cb = document.querySelector(`#weekdayCheckboxes input[value="${w}"]`);
+                            if (cb) cb.checked = true;
+                        });
+                    }
+
+                    if (task.monthdays) {
+                        selectedMonthdays = [...task.monthdays];
+                        task.monthdays.forEach(d => {
+                            const cb = document.querySelector(`#monthdayCheckboxes input[value="${d}"]`);
+                            if (cb) cb.checked = true;
+                        });
+                    }
+
+                    if (task.yearlyMonth) {
+                        document.getElementById('yearlyMonth').value = task.yearlyMonth;
+                        updateYearlyDayOptions();
+                        if (task.yearlyDay) {
+                            document.getElementById('yearlyDay').value = task.yearlyDay;
+                        }
+                    }
+
+                    if (task.customDates) {
+                        selectedCustomDates = [...task.customDates];
+                        renderCustomDates();
+                    }
+                }
+            } else {
+                title.textContent = '新建提醒项目';
+                document.getElementById('taskName').value = '';
+                selectedTimes = ['09:00'];
+                renderTimes();
+                document.getElementById('yearlyMonth').value = new Date().getMonth() + 1;
+                updateYearlyDayOptions();
+                // 初始化时间选择器
+                document.getElementById('timePickers').innerHTML = '<div class="time-picker-item"><input type="time" class="taskTime" value="09:00"></div>';
+            }
+
+            updateIconSelection();
+            updatePeriodSelection();
+
+            // 更新复选框的初始样式
+            document.querySelectorAll('#weekdayCheckboxes input[type="checkbox"]:checked').forEach(cb => {
+                cb.closest('.checkbox-item').classList.add('selected');
+            });
+            document.querySelectorAll('#monthdayCheckboxes input[type="checkbox"]:checked').forEach(cb => {
+                cb.closest('.checkbox-item').classList.add('selected');
+            });
+
+            modal.style.display = 'block';
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            document.getElementById('taskModal').style.display = 'none';
+            editingTaskId = null;
+        }
+
+        // 保存任务
+        function saveTask() {
+            const name = document.getElementById('taskName').value.trim();
+
+            if (!name) {
+                showNotification('❌ 请输入提醒名称', 'warning');
+                return;
+            }
+
+            // 收集所有时间
+            const timeInputs = document.querySelectorAll('#timePickers .taskTime');
+            const times = Array.from(timeInputs)
+                .map(input => input.value)
+                .filter(time => time !== '')
+                .sort();
+
+            if (times.length === 0) {
+                showNotification('❌ 请至少选择一个提醒时间', 'warning');
+                return;
+            }
+
+            const taskData = {
+                name,
+                time: times[0],  // 保留第一个时间作为主时间(兼容旧格式)
+                times: times,    // 新格式: 支持多时间点
+                icon: selectedIcon,
+                period: selectedPeriod,
+                completed: false,
+                overdueCount: 0
+            };
+
+            // 根据周期添加相应数据
+            switch(selectedPeriod) {
+                case 'weekly':
+                    const weekdays = Array.from(document.querySelectorAll('#weekdayCheckboxes input[type="checkbox"]:checked'))
+                        .map(cb => parseInt(cb.value));
+                    if (weekdays.length === 0) {
+                        showNotification('❌ 请至少选择一个星期', 'warning');
+                        return;
+                    }
+                    taskData.weekdays = weekdays.sort();
+                    break;
+
+                case 'monthly':
+                    const monthdays = Array.from(document.querySelectorAll('#monthdayCheckboxes input[type="checkbox"]:checked'))
+                        .map(cb => parseInt(cb.value));
+                    if (monthdays.length === 0) {
+                        showNotification('❌ 请至少选择一个日期', 'warning');
+                        return;
+                    }
+                    taskData.monthdays = monthdays.sort((a, b) => a - b);
+                    break;
+
+                case 'yearly':
+                    taskData.yearlyMonth = parseInt(document.getElementById('yearlyMonth').value);
+                    taskData.yearlyDay = parseInt(document.getElementById('yearlyDay').value);
+                    break;
+
+                case 'custom':
+                    if (selectedCustomDates.length === 0) {
+                        showNotification('❌ 请至少添加一个自定义日期', 'warning');
+                        return;
+                    }
+                    taskData.customDates = [...selectedCustomDates].sort();
+                    break;
+            }
+
+            if (editingTaskId) {
+                const index = tasks.findIndex(t => t.id === editingTaskId);
+                if (index !== -1) {
+                    // 保留原有的完成状态和提醒次数
+                    taskData.completed = tasks[index].completed;
+                    taskData.overdueCount = tasks[index].overdueCount;
+                    tasks[index] = { ...tasks[index], ...taskData };
+                }
+                showNotification('✅ 提醒已更新', 'success');
+            } else {
+                taskData.id = Date.now();
+                tasks.push(taskData);
+                showNotification('✅ 新提醒已添加', 'success');
+            }
+
+            closeModal();
+            renderTasks();
+            updateProgress();
+            saveSettings();
+        }
+
+        // 更新图标选择
+        function updateIconSelection() {
+            document.querySelectorAll('.icon-option').forEach(option => {
+                option.classList.toggle('selected', option.dataset.icon === selectedIcon);
+            });
+        }
+
+        // 更新周期选择
+        function updatePeriodSelection() {
+            document.querySelectorAll('.period-tab').forEach(option => {
+                option.classList.toggle('selected', option.dataset.period === selectedPeriod);
+            });
+
+            // 显示/隐藏相应内容
+            document.querySelectorAll('.period-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            const contentMap = {
+                'daily': 'dailyContent',
+                'weekly': 'weeklyContent',
+                'monthly': 'monthlyContent',
+                'yearly': 'yearlyContent',
+                'custom': 'customContent'
+            };
+            
+            const activeContent = document.getElementById(contentMap[selectedPeriod]);
+            if (activeContent) {
+                activeContent.classList.add('active');
+            }
+        }
+
+        // 添加自定义日期
+        function addCustomDate() {
+            const dateInput = document.querySelector('#datePickers .customDate');
+            const date = dateInput.value;
+            
+            if (!date) {
+                showNotification('❌ 请选择日期', 'warning');
+                return;
+            }
+            
+            if (selectedCustomDates.includes(date)) {
+                showNotification('❌ 该日期已添加', 'warning');
+                return;
+            }
+            
+            selectedCustomDates.push(date);
+            renderCustomDates();
+            
+            // 添加新的日期选择器
+            const pickerContainer = document.getElementById('datePickers');
+            const newPicker = document.createElement('div');
+            newPicker.className = 'date-picker-item';
+            newPicker.innerHTML = '<input type="date" class="customDate">';
+            pickerContainer.appendChild(newPicker);
+        }
+
+        // 渲染自定义日期
+        function renderCustomDates() {
+            const container = document.getElementById('customDateList');
+            container.innerHTML = selectedCustomDates.map(date => `
+                <div class="date-tag">
+                    ${date}
+                    <button onclick="removeCustomDate('${date}')">&times;</button>
+                </div>
+            `).join('');
+        }
+
+        // 删除自定义日期
+        function removeCustomDate(date) {
+            selectedCustomDates = selectedCustomDates.filter(d => d !== date);
+            renderCustomDates();
+        }
+
+        // 设置事件监听
+        function setupEventListeners() {
+            // 图标选择 - 使用事件委托
+            document.getElementById('iconSelector').addEventListener('click', (e) => {
+                const option = e.target.closest('.icon-option');
+                if (option) {
+                    selectedIcon = option.dataset.icon;
+                    updateIconSelection();
+                }
+            });
+
+            // 周期选择 - 使用事件委托
+            document.querySelector('.period-tabs').addEventListener('click', (e) => {
+                const option = e.target.closest('.period-tab');
+                if (option) {
+                    selectedPeriod = option.dataset.period;
+                    updatePeriodSelection();
+                }
+            });
+
+            // 年份月份变化
+            document.getElementById('yearlyMonth').addEventListener('change', updateYearlyDayOptions);
+
+            // 复选框样式 - 使用事件委托
+            document.addEventListener('click', (e) => {
+                const item = e.target.closest('.checkbox-item');
+                if (item) {
+                    const checkbox = item.querySelector('input[type="checkbox"]');
+                    if (e.target !== checkbox) {
+                        checkbox.checked = !checkbox.checked;
+                    }
+                    item.classList.toggle('selected', checkbox.checked);
+                }
+            });
+
+            // 时间输入框变化 - 自动更新时间列表
+            document.addEventListener('change', (e) => {
+                if (e.target.classList.contains('taskTime')) {
+                    collectTimes();
+                }
+            });
+
+            // 点击模态框外部关闭
+            window.addEventListener('click', (e) => {
+                const modal = document.getElementById('taskModal');
+                if (e.target === modal) {
+                    closeModal();
+                }
+            });
+            
+            // 处理可见性变化 - 页面重新可见时重新请求屏幕常亮
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && wakeLockEnabled) {
+                    requestWakeLock();
+                }
+            });
+        }
+
+        // 收集所有时间
+        function collectTimes() {
+            const timeInputs = document.querySelectorAll('#timePickers .taskTime');
+            selectedTimes = Array.from(timeInputs)
+                .map(input => input.value)
+                .filter(time => time !== '')
+                .sort();
+            renderTimes();
+        }
+
+        // 更新控制按钮状态
+        function updateControlButtons() {
+            const toggleBtn = document.getElementById('toggleButton');
+            const soundBtn = document.getElementById('soundButton');
+            const sortBtn = document.getElementById('sortButton');
+
+            if (remindersEnabled) {
+                toggleBtn.textContent = '✅ 停止提醒';
+                toggleBtn.classList.remove('paused');
+            } else {
+                toggleBtn.textContent = '▶️ 开启提醒';
+                toggleBtn.classList.add('paused');
+            }
+
+            if (soundEnabled) {
+                soundBtn.textContent = '🔊 声音开启';
+                soundBtn.classList.remove('muted');
+            } else {
+                soundBtn.textContent = '🔇 声音关闭';
+                soundBtn.classList.add('muted');
+            }
+
+            if (sortByTime) {
+                sortBtn.textContent = '⏰ 按时间排序';
+            } else {
+                sortBtn.textContent = '📋 按创建顺序';
+            }
+            
+            // 更新屏幕常亮按钮
+            updateWakeLockButton();
+        }
+
+        // 开始提醒检查
+        function startReminderCheck() {
+            checkInterval = setInterval(checkReminders, 60000);
+        }
+
+        // 检查提醒
+        function checkReminders() {
+            if (!remindersEnabled) return;
+
+            const now = new Date();
+            const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const todayTasks = getTodayTasks();
+
+            todayTasks.forEach(task => {
+                if (task.completed) return;
+
+                // 检查所有时间点
+                const times = task.times && task.times.length > 0 ? task.times : (task.time ? [task.time] : []);
+
+                times.forEach(time => {
+                    if (time === currentTime) {
+                        task.overdueCount++;
+                        renderTasks();
+                        showNotification(`⏰ 该${task.name}了! (时间: ${time}) 已提醒 ${task.overdueCount} 次`, 'warning');
+
+                        if (soundEnabled) {
+                            playAlarm();
+                            speakReminder(task.name);
+                        }
+
+                        // 持续提醒
+                        const reminderInterval = setInterval(() => {
+                            const currentTask = tasks.find(t => t.id === task.id);
+                            if (!currentTask || currentTask.completed) {
+                                clearInterval(reminderInterval);
+                            } else {
+                                currentTask.overdueCount++;
+                                renderTasks();
+                                showNotification(`⏰ 该${currentTask.name}了! (时间: ${time}) 已提醒 ${currentTask.overdueCount} 次`, 'warning');
+                                if (soundEnabled) {
+                                    playAlarm();
+                                    speakReminder(currentTask.name);
+                                }
+                                saveSettings();
+                            }
+                        }, 5 * 60 * 1000);
+                    }
+                });
+            });
+        }
+
+        // 播放闹钟 - 滴滴三声
+        function playAlarm() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // 播放三声滴滴
+                for (let i = 0; i < 3; i++) {
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    
+                    oscillator.frequency.value = 1200; // 高频滴滴声
+                    oscillator.type = 'sine';
+                    
+                    const startTime = audioContext.currentTime + i * 0.15;
+                    gainNode.gain.setValueAtTime(0.4, startTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + 0.1);
+                    
+                    oscillator.start(startTime);
+                    oscillator.stop(startTime + 0.1);
+                }
+            } catch (e) {
+                console.log('音频播放失败:', e);
+            }
+        }
+
+        // 语音播报提醒 - iPhone优化版
+        // directText: 如果提供，直接播报这个文本，不添加"该"字
+        // repeatCount: 重复播放次数，默认为0（使用内置默认值）
+        function speakReminder(taskName, directText = null, repeatCount = 0) {
+            try {
+                // iOS Safari需要用户交互后才能播放语音
+                // 所以我们先检查是否是iOS设备
+                const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+                
+                if ('speechSynthesis' in window) {
+                    // 根据taskName生成合适的语音播报
+                    let speakText;
+                    
+                    // 如果提供了directText，直接使用（不添加"该"字）
+                    if (directText) {
+                        speakText = directText;
+                    } else {
+                        // 正常提醒，添加"该"字
+                        speakText = `该${taskName}啦`;
+                        
+                        // 特殊处理一些常见任务，让表述更自然
+                        const specialPhrases = {
+                            '吃饭': '该吃饭啦',
+                            '睡觉': '该睡觉啦',
+                            '睡够觉': '该睡够觉啦',
+                            '喝水': '该喝水啦',
+                            '吃药': '该吃药啦',
+                            '洗澡': '该洗澡啦',
+                            '洗脚': '该洗脚啦',
+                            '运动': '该运动啦',
+                            '休息': '该休息啦',
+                            '起床': '该起床啦',
+                            '学习': '该学习啦',
+                            '工作': '该工作啦',
+                            '看书': '该看书啦',
+                            '散步': '该散步啦',
+                            '吃水果': '该吃水果啦',
+                            '喝牛奶': '该喝牛奶啦',
+                            '测血压': '该测血压啦',
+                            '测血糖': '该测血糖啦',
+                            '做眼保健操': '该做眼保健操啦',
+                            '伸展': '该伸展一下啦',
+                            '深呼吸': '该深呼吸啦',
+                            '冥想': '该冥想啦',
+                            '刷牙': '该刷牙啦',
+                            '洗脸': '该洗脸啦'
+                        };
+                        
+                        // 检查是否有特殊表述
+                        for (let key in specialPhrases) {
+                            if (taskName.includes(key)) {
+                                speakText = specialPhrases[key];
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // 获取可用的语音
+                    function getVoice() {
+                        const voices = window.speechSynthesis.getVoices();
+                        // iOS中文语音
+                        const zhVoice = voices.find(v => v.lang.includes('zh-CN') || v.lang.includes('zh-HK') || v.lang.includes('zh-TW'));
+                        return zhVoice || voices.find(v => v.lang.includes('zh')) || voices[0];
+                    }
+                    
+                    // iOS需要恢复暂停的speechSynthesis
+                    if (isIOS && window.speechSynthesis.paused) {
+                        window.speechSynthesis.resume();
+                    }
+                    
+                    // 选择语音
+                    const voice = getVoice();
+                    
+                    // 设置播放次数
+                    let playCount = 0;
+                    // 如果指定了repeatCount，使用指定值，否则使用默认值
+                    const maxPlays = repeatCount > 0 ? repeatCount : (isIOS ? 2 : 3);
+                    
+                    function playVoice() {
+                        if (playCount >= maxPlays) return;
+                        
+                        const u = new SpeechSynthesisUtterance(speakText);
+                        u.lang = 'zh-CN';
+                        u.rate = isIOS ? 0.9 : 0.75;
+                        u.pitch = isIOS ? 1.1 : 1.3;
+                        u.volume = 1;
+                        if (voice) u.voice = voice;
+                        
+                        u.onend = function() {
+                            playCount++;
+                            if (playCount < maxPlays) {
+                                setTimeout(playVoice, 1000);
+                            }
+                        };
+                        
+                        u.onerror = function(e) {
+                            console.log('语音播放错误:', e);
+                            // iOS可能在后台播放失败，尝试恢复
+                            if (isIOS) {
+                                window.speechSynthesis.cancel();
+                                setTimeout(() => {
+                                    window.speechSynthesis.speak(u);
+                                }, 100);
+                            }
+                        };
+                        
+                        window.speechSynthesis.speak(u);
+                    }
+                    
+                    // 确保语音列表已加载
+                    if (window.speechSynthesis.getVoices().length === 0) {
+                        window.speechSynthesis.onvoiceschanged = function() {
+                            playVoice();
+                        };
+                    } else {
+                        playVoice();
+                    }
+                    
+                    // iOS特殊处理：保持speechSynthesis活跃
+                    if (isIOS) {
+                        // 每5秒唤醒一次speechSynthesis，防止iOS暂停
+                        const keepAlive = setInterval(() => {
+                            if (window.speechSynthesis.speaking) {
+                                window.speechSynthesis.pause();
+                                window.speechSynthesis.resume();
+                            }
+                        }, 5000);
+                        
+                        // 10秒后停止保持活跃
+                        setTimeout(() => clearInterval(keepAlive), 10000);
+                    }
+                }
+            } catch (e) {
+                console.log('语音播报失败:', e);
+            }
+        }
+
+        // 显示通知
+        function showNotification(message, type = 'info') {
+            const oldNotification = document.querySelector('.notification');
+            if (oldNotification) {
+                oldNotification.remove();
+            }
+
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.style.background = type === 'success' ? '#4CAF50' : type === 'warning' ? '#ff9800' : '#2196F3';
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.remove();
+            }, 5000);
+        }
+
+        // 切换提醒开关
+        function toggleReminders() {
+            remindersEnabled = !remindersEnabled;
+            updateControlButtons();
+            saveSettings();
+            showNotification(remindersEnabled ? '✅ 提醒已开启' : '⏸️ 提醒已暂停', remindersEnabled ? 'success' : 'warning');
+        }
+
+        // 切换声音
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            updateControlButtons();
+            saveSettings();
+            showNotification(soundEnabled ? '🔊 声音已开启' : '🔇 声音已关闭', 'info');
+        }
+
+        // 切换排序方式
+        function toggleSort() {
+            sortByTime = !sortByTime;
+            updateControlButtons();
+            renderTasks();
+            showNotification(sortByTime ? '⏰ 已切换为按时间排序' : '📋 已切换为按创建顺序', 'info');
+        }
+
+        // 备份数据
+        function backupData() {
+            try {
+                const backupData = {
+                    version: '1.0',
+                    exportDate: new Date().toISOString(),
+                    tasks: tasks,
+                    settings: {
+                        remindersEnabled,
+                        soundEnabled,
+                        sortByTime,
+                        wakeLockEnabled
+                    }
+                };
+
+                const dataStr = JSON.stringify(backupData, null, 2);
+                const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(dataBlob);
+
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `健康提醒备份_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                showNotification('✅ 数据备份成功!已下载到本地', 'success');
+            } catch (e) {
+                console.error('备份失败:', e);
+                showNotification('❌ 备份失败,请重试', 'warning');
+            }
+        }
+
+        // 导入数据
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+
+                    // 验证数据格式
+                    if (!importedData.tasks || !Array.isArray(importedData.tasks)) {
+                        throw new Error('无效的数据格式');
+                    }
+
+                    if (confirm(`检测到 ${importedData.tasks.length} 个提醒项目\n\n导入方式:\n• 合并: 保留现有数据,添加导入的项目\n• 替换: 清空现有数据,使用导入的数据\n\n选择"确定"进行合并,选择"取消"进行替换`)) {
+                        // 合并模式
+                        const existingIds = new Set(tasks.map(t => t.id));
+                        const newTasks = importedData.tasks.filter(t => !existingIds.has(t.id));
+                        tasks = [...tasks, ...newTasks];
+                        showNotification(`✅ 已合并导入 ${newTasks.length} 个新项目`, 'success');
+                    } else {
+                        // 替换模式
+                        tasks = importedData.tasks;
+                        showNotification('✅ 已替换所有数据', 'success');
+                    }
+
+                    // 导入设置(可选)
+                    if (importedData.settings) {
+                        if (importedData.settings.remindersEnabled !== undefined) {
+                            remindersEnabled = importedData.settings.remindersEnabled;
+                        }
+                        if (importedData.settings.soundEnabled !== undefined) {
+                            soundEnabled = importedData.settings.soundEnabled;
+                        }
+                        if (importedData.settings.sortByTime !== undefined) {
+                            sortByTime = importedData.settings.sortByTime;
+                        }
+                        if (importedData.settings.wakeLockEnabled !== undefined) {
+                            wakeLockEnabled = importedData.settings.wakeLockEnabled;
+                        }
+                        updateControlButtons();
+                    }
+
+                    renderTasks();
+                    updateProgress();
+                    saveSettings();
+                } catch (error) {
+                    console.error('导入失败:', error);
+                    showNotification('❌ 导入失败:文件格式错误', 'warning');
+                }
+            };
+
+            reader.onerror = function() {
+                showNotification('❌ 读取文件失败', 'warning');
+            };
+
+            reader.readAsText(file);
+            event.target.value = ''; // 重置文件选择器
+        }
+
+        // 导出为Excel格式(CSV)
+        function exportToExcel() {
+            try {
+                // 构建CSV内容
+                let csvContent = '\uFEFF'; // BOM for UTF-8
+
+                // 表头
+                const headers = [
+                    '序号',
+                    '提醒名称',
+                    '图标',
+                    '提醒时间',
+                    '时间数量',
+                    '提醒周期',
+                    '周期详情',
+                    '完成状态',
+                    '提醒次数',
+                    '创建时间'
+                ];
+                csvContent += headers.join(',') + '\n';
+
+                // 数据行
+                tasks.forEach((task, index) => {
+                    const times = task.times && task.times.length > 0 ? task.times : (task.time ? [task.time] : []);
+                    const timesStr = times.join('; ');
+                    const periodDetail = getPeriodDetail(task);
+
+                    const row = [
+                        index + 1,
+                        `"${task.name}"`,
+                        task.icon,
+                        times[0] || '--:--',
+                        times.length,
+                        getPeriodTypeName(task.period),
+                        `"${periodDetail}"`,
+                        task.completed ? '已完成' : '待完成',
+                        task.overdueCount || 0,
+                        new Date(task.id).toLocaleString('zh-CN')
+                    ];
+                    csvContent += row.join(',') + '\n';
+                });
+
+                // 创建并下载文件
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `健康提醒表格_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.csv`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                showNotification('✅ 表格导出成功!可用Excel打开', 'success');
+            } catch (e) {
+                console.error('导出失败:', e);
+                showNotification('❌ 导出失败,请重试', 'warning');
+            }
+        }
+
+        // 获取周期类型名称
+        function getPeriodTypeName(period) {
+            const names = {
+                'daily': '每日提醒',
+                'weekly': '每周提醒',
+                'monthly': '每月提醒',
+                'yearly': '每年提醒',
+                'custom': '自定义日期'
+            };
+            return names[period] || '每日提醒';
+        }
+
+        // 获取周期详细信息
+        function getPeriodDetail(task) {
+            switch(task.period) {
+                case 'daily':
+                    return '每天';
+                case 'weekly':
+                    if (task.weekdays && task.weekdays.length > 0) {
+                        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                        return task.weekdays.map(w => weekdays[w]).join(', ');
+                    }
+                    return '未设置';
+                case 'monthly':
+                    if (task.monthdays && task.monthdays.length > 0) {
+                        return task.monthdays.join('日, ') + '日';
+                    }
+                    return '未设置';
+                case 'yearly':
+                    return `${task.yearlyMonth || 1}月${task.yearlyDay || 1}日`;
+                case 'custom':
+                    if (task.customDates && task.customDates.length > 0) {
+                        return task.customDates.join(', ');
+                    }
+                    return '未设置';
+                default:
+                    return '每天';
+            }
+        }
+
+        // iOS音频解锁 - 需要用户首次点击页面后才能播放音频
+        function unlockiOSAudio() {
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+            if (!isIOS) return;
+            
+            // 解锁Web Audio
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                const ctx = new AudioContext();
+                if (ctx.state === 'suspended') {
+                    ctx.resume();
+                }
+                
+                // 播放一个无声的音频来解锁
+                const oscillator = ctx.createOscillator();
+                const gain = ctx.createGain();
+                gain.gain.value = 0.001;
+                oscillator.connect(gain);
+                gain.connect(ctx.destination);
+                oscillator.start();
+                oscillator.stop(ctx.currentTime + 0.001);
+            }
+            
+            // 解锁语音合成
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const testUtterance = new SpeechSynthesisUtterance('');
+                testUtterance.volume = 0;
+                window.speechSynthesis.speak(testUtterance);
+            }
+            
+            // 移除事件监听
+            document.removeEventListener('touchstart', unlockiOSAudio);
+            document.removeEventListener('click', unlockiOSAudio);
+            
+            console.log('iOS音频已解锁');
+        }
+        
+        // 监听用户首次交互
+        document.addEventListener('touchstart', unlockiOSAudio);
+        document.addEventListener('click', unlockiOSAudio);
+        
+        // 页面加载完成后初始化
+        window.onload = init;
+    </script>
+</body>
+</html>
